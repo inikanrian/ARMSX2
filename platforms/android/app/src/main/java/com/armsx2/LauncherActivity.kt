@@ -3,6 +3,8 @@ package com.armsx2
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +25,9 @@ class LauncherActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(10, 18, 32))
+            val bg = File(gameDir, "bg.jpg")
+            if (bg.exists()) background = BitmapDrawable(resources, BitmapFactory.decodeFile(bg.path))
+            else setBackgroundColor(Color.rgb(10, 18, 32))
             setPadding(64, 64, 64, 64)
         }
         val title = TextView(this).apply {
