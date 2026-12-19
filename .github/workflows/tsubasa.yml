@@ -1,0 +1,58 @@
+name: Tsubasa APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-24.04
+    # Non-blocking until the collapsed-core Android build first goes green.
+    
+    defaults:
+      run:
+        working-directory: platforms/android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The action's default is "tools platform-tools"; Google removed the
+          # legacy "tools" package, so installing it fails the whole job.
+          packages: platform-tools
+
+      # NDK matches the default pinned in build.gradle.kts; cmake 3.31.6 matches the pin in
+      # build.gradle.kts. 3.22.1 (AGP's default) is the shaderc deps' exact
+      # cmake_minimum_required floor and fails to configure spirv-tools.
+      - name: Install NDK + CMake
+        run: yes | sdkmanager "ndk;29.0.14206865" "cmake;3.31.6" >/dev/null || true
+
+      # shaderc's SPIRV-Tools/glslang/etc. are fetched on demand (not vendored,
+      # not submodules), so `submodules: recursive` above does not provide them.
+      - name: Fetch shaderc third-party deps
+        run: python3 app/src/main/cpp/3rdparty/shaderc/utils/git-sync-deps
+
+      # librashader is built by cargo for the Android target; the runner's
+      # rustup only ships the host std, so the cargo step dies with
+      # "error[E0463]: can't find crate for `core`" without this.
+      - name: Install Rust Android target
+        run: rustup target add aarch64-linux-android
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleGithubRelease --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: armsx2-android-arm64
+          path: platforms/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
